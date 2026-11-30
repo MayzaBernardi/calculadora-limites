@@ -75,8 +75,6 @@ serviços de uma vez:
 2. No serviço da API, preencha as variáveis de ambiente que o Render vai
    pedir (ficam em branco no `render.yaml` de propósito, por serem
    sensíveis ou dependerem da outra URL):
-   - `GEMINI_API_KEY`: opcional, só para a rota `/limite/imagem` (entrada
-     por foto) funcionar de verdade.
    - `ORIGENS_PERMITIDAS`: a URL do site estático (passo 3), sem barra no
      final.
 3. Depois que os dois estiverem no ar, pegue a URL de cada serviço (Render

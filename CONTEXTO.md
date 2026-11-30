@@ -94,8 +94,9 @@ calculadora-limites/
 8. Gráfico — **FEITA**
 9. Testes de todos os tipos e revisão das explicações — **FEITA**
 10. Entrada por imagem (enviar uma foto da conta; extração da função e
-    do ponto via API de visão do Gemini) — **FEITA e já mesclada na `main`**
-    (PR #20; ver seção 9)
+    do ponto via API de visão do Gemini) — **FEITA, mesclada (PR #20) e
+    depois REMOVIDA** a pedido da dona do projeto (branch
+    `feature/remove-colar-imagem`; ver seção 9, item 2)
 
 ## 5. Estado atual
 
@@ -155,11 +156,10 @@ Não presuma: rode `git fetch` e confira `git log --oneline --graph --all`.
 
 Ambiente: `backend/.venv` já existe e é ignorado pelo git. Se faltar, rode
 `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` dentro de
-`backend/` (no Ubuntu pode ser preciso `apt install python3.12-venv`). Requer
-também `GEMINI_API_KEY` em `backend/.env` para a rota `/limite/imagem`
-funcionar de verdade (opcional para rodar os testes — a suíte nunca depende
-da chave real, ver seção 9). Testes: `cd backend && .venv/bin/pytest -q`
-(hoje: 588 passando — 582 do motor/API original + 6 de `/limite/imagem` —,
+`backend/` (no Ubuntu pode ser preciso `apt install python3.12-venv`). Não há
+mais chave de API nem `.env` obrigatório (a entrada por imagem foi
+removida). Testes: `cd backend && .venv/bin/pytest -q`
+(hoje: 582 passando,
 em cerca de 2-3 min; cada limite roda em processo filho e alguns testes
 esperam o timeout de 3 s).
 
@@ -524,7 +524,16 @@ mesclado na `main` (commit de merge `3bd278d`), incluindo a correção do
 indicador de carregando que ficava visível antes de calcular
 (`.carregando:not([hidden])`, achada testando a página de verdade).
 
-**2. Etapa 10 — entrada por imagem (concluída e já mesclada).** Branch
+**2. Etapa 10 — entrada por imagem (feita, mesclada e depois REMOVIDA).**
+A dona do projeto pediu primeiro a retirada do Ctrl+V (não funcionava
+direito) e, em seguida, a retirada da entrada por foto inteira. Na branch
+`feature/remove-colar-imagem` saíram: cartão e `js/imagem.js` do frontend,
+`calcularLimitePorImagem`, o aviso "Reconhecemos na imagem", a rota
+`POST /limite/imagem` (`rotas/imagem.py`), `app/visao/gemini.py`, os 6
+testes dela, `.env.example`, as dependências `google-genai` e
+`python-multipart` e a variável `GEMINI_API_KEY` do `render.yaml`. Ficam
+`montar_resposta()` (refatoração útil) e `load_dotenv()`. Testes: 582. O
+histórico abaixo registra como era, para referência. Branch
 `feature/etapa-10-entrada-imagem`, criada a partir da `main` (antes do PR
 #18) e depois atualizada com `git merge main` para já incluir o redesign
 visual — dois commits, mesclados na `main` via PR #20 (commit de merge

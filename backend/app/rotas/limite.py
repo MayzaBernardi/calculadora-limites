@@ -81,11 +81,8 @@ def montar_resposta(
     expressao: sp.Expr, ponto: sp.Expr, entrada_echo: EntradaLimite
 ) -> RespostaLimite:
     """Resolve o limite (com timeout) e monta a RespostaLimite a partir do
-    Resultado do motor. Compartilhada entre POST /limite (função/ponto
-    digitados) e POST /limite/imagem (função/ponto reconhecidos na foto):
-    uma vez com a expressão e o ponto já lidos (sp.Expr), o resto do
-    caminho é idêntico. `entrada_echo` só preenche o campo `entrada` da
-    resposta (o que foi digitado, ou o que foi reconhecido na imagem)."""
+    Resultado do motor. `entrada_echo` só preenche o campo `entrada`
+    da resposta (o que foi digitado)."""
     ok, resultado = _resolver_com_timeout(expressao, ponto, TEMPO_MAXIMO_RESOLUCAO)
     if not ok:
         raise HTTPException(
