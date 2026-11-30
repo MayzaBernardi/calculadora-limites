@@ -572,7 +572,7 @@ button:disabled {
   filter: brightness(1.08);
 }
 
-.previa-imagem {
+.previa-imagem:not([hidden]) {
   margin-top: 1.1rem;
   display: flex;
   flex-wrap: wrap;
