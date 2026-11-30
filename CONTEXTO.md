@@ -93,7 +93,7 @@ calculadora-limites/
 7. Página (formulário e passo a passo) — **FEITA**
 8. Gráfico — **FEITA**
 9. Testes de todos os tipos e revisão das explicações — **FEITA**
-10. Entrada por imagem (colar/enviar uma foto da conta; extração da função e
+10. Entrada por imagem (enviar uma foto da conta; extração da função e
     do ponto via API de visão do Gemini) — **FEITA e já mesclada na `main`**
     (PR #20; ver seção 9)
 
@@ -550,8 +550,10 @@ visual — dois commits, mesclados na `main` via PR #20 (commit de merge
   588 testes passando no total.
 - `2c67b37` (frontend, agente `frontend-web`): cartão novo "Calcular a
   partir de uma foto", abaixo do formulário de texto (que não mudou nada).
-  Três jeitos de dar a imagem: `input[type=file]` nativo, colar com Ctrl+V
-  (listener no `document`) e arrastar-e-soltar (extra). Pré-visualização
+  Dois jeitos de dar a imagem: `input[type=file]` nativo e arrastar-e-soltar
+  (extra). Colar com Ctrl+V existiu na primeira versão e foi removido
+  (branch `feature/remove-colar-imagem`) a pedido da dona do projeto, por
+  não funcionar direito. Pré-visualização
   antes de calcular, com botão de remover e outro, separado e visualmente
   diferente do "Calcular" de texto, para "Calcular pela imagem". `js/api.js`
   ganhou `calcularLimitePorImagem()` ao lado de `calcularLimite` (intocada);

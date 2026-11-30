@@ -534,15 +534,6 @@ button:disabled {
   color: var(--cor-texto-suave);
 }
 
-.subtitulo-imagem kbd {
-  font-family: inherit;
-  font-size: 0.85em;
-  padding: 0.1rem 0.4rem;
-  border: 1px solid var(--cor-borda);
-  border-radius: 4px;
-  background: var(--cor-fundo-fim);
-}
-
 .area-imagem {
   border: 1.5px dashed var(--cor-borda);
   border-radius: var(--raio-pequeno);
