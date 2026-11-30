@@ -1,7 +1,7 @@
 services:
   # Backend: API FastAPI (SymPy, resolvedor de limites).
   - type: web
-    name: calculadora-limites-api
+    name: calculadora-limites-backend
     runtime: python
     rootDir: backend
     plan: free

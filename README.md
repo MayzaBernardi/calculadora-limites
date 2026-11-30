@@ -67,7 +67,7 @@ serviços de uma vez:
 1. No [painel do Render](https://dashboard.render.com), **New +** →
    **Blueprint**, aponte para este repositório (branch `main`) e confirme.
    Isso cria:
-   - `calculadora-limites-api`: Web Service Python, a partir de `backend/`
+   - `calculadora-limites-backend`: Web Service Python, a partir de `backend/`
      (`pip install -r requirements.txt`, depois
      `uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
    - `calculadora-limites`: Static Site, a partir de `frontend/`, sem build
@@ -85,7 +85,7 @@ serviços de uma vez:
      (o Render reinicia sozinho ao salvar);
    - confira se a URL da API bate com a constante `API_URL` no topo de
      `frontend/js/api.js` (por padrão aponta para
-     `https://calculadora-limites-api.onrender.com`, o nome do serviço no
+     `https://calculadora-limites-backend.onrender.com`, o nome do serviço no
      `render.yaml`; se o Render tiver escolhido outro nome, porque o seu já
      estava em uso, ajuste essa linha, commite e dê push — o site
      redesenha sozinho a cada commit na branch configurada).
