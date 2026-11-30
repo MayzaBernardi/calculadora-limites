@@ -13,12 +13,6 @@ services:
     # uma rota extra só para isso.
     healthCheckPath: /docs
     envVars:
-      # Opcional: só necessária para a rota POST /limite/imagem (entrada
-      # por foto) funcionar de verdade; sem ela, a rota devolve erro 500
-      # em português, sem derrubar o resto da API (ver backend/app/visao/
-      # gemini.py). Preencha no painel do Render, não aqui.
-      - key: GEMINI_API_KEY
-        sync: false
       # URL do site estático (serviço "calculadora-limites" abaixo),
       # sem barra no final — preencha depois que ele estiver no ar, ex.:
       # https://calculadora-limites.onrender.com
