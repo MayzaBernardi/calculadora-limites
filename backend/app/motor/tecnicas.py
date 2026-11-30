@@ -434,43 +434,231 @@ def denominador_comum(expressao: sp.Expr, ponto: sp.Expr) -> DenominadorComum | 
 
 @dataclass
 class RacionalizacaoInfinita:
-    termo1: sp.Expr               # 1ª parcela da soma (Add tem exatamente 2 termos)
-    termo2: sp.Expr               # 2ª parcela
-    conjugado: sp.Expr            # termo1 - termo2
-    diferenca_quadrados: sp.Expr  # expand(termo1**2 - termo2**2), sem raiz
-    nova: sp.Expr                 # diferenca_quadrados / conjugado
+    termo1: sp.Expr               # 1ª parcela da soma (ou a raiz, no caso de 3+ termos)
+    termo2: sp.Expr               # 2ª parcela (ou a soma de todo o resto)
+    conjugado: sp.Expr            # o que divide: termo1 - termo2 (índice 2) ou a² - ab + b² (índice 3)
+    diferenca_quadrados: sp.Expr  # numerador novo, sem raiz: a² - b² (índice 2) ou a³ + b³ (índice 3)
+    nova: sp.Expr                 # diferenca_quadrados / conjugado (vezes `externo`)
+    indice: int = 2               # índice da raiz eliminada (2: quadrada, 3: cúbica)
+    fator_original: sp.Expr | None = None  # a soma racionalizada, se for um fator de um produto
+    externo: sp.Expr = sp.Integer(1)       # os demais fatores do produto
+
+
+def _indice_da_raiz(termo: sp.Expr) -> int | None:
+    """termo = c · P^(1/n), com c racional, P polinômio e n = 2 ou 3? Devolve n."""
+    coeficiente, resto = termo.as_coeff_Mul()
+    if not (resto.is_Pow and resto.exp.is_Rational and resto.base.is_polynomial(x)):
+        return None
+    if resto.exp in (sp.Rational(1, 2), sp.Rational(1, 3)):
+        return int(1 / resto.exp)
+    return None
+
+
+def _racionalizar_soma(soma: sp.Expr) -> RacionalizacaoInfinita | None:
+    if not soma.is_Add:
+        return None
+    radicais = [t for t in soma.args if _tem_raiz(t)]
+    if not radicais:
+        return None
+    if len(soma.args) == 2:
+        termo1, termo2 = soma.args
+        if len(radicais) == 2 or _indice_da_raiz(radicais[0]) == 2:
+            conjugado = termo1 - termo2
+            if conjugado == 0:
+                return None
+            diferenca = sp.expand(termo1**2 - termo2**2)
+            if not _tem_raiz(diferenca):
+                return RacionalizacaoInfinita(
+                    termo1, termo2, conjugado, diferenca, diferenca / conjugado)
+        if len(radicais) == 2:
+            return None
+    if len(radicais) != 1:
+        return None
+    # uma só raiz e o resto polinomial (soma de 3 ou mais termos, ou raiz cúbica)
+    termo1 = radicais[0]
+    termo2 = sp.Add(*[t for t in soma.args if t is not termo1])
+    indice = _indice_da_raiz(termo1)
+    if indice == 2:
+        conjugado = termo1 - termo2
+        numerador = sp.expand(termo1**2 - termo2**2)
+    elif indice == 3:
+        conjugado = sp.expand(termo1**2 - termo1 * termo2 + termo2**2)
+        numerador = sp.expand(termo1**3 + termo2**3)
+    else:
+        return None
+    if conjugado == 0 or _tem_raiz(numerador):
+        return None
+    return RacionalizacaoInfinita(
+        termo1, termo2, conjugado, numerador, numerador / conjugado, indice=indice)
 
 
 def racionalizar_oo_menos_oo(
     expressao: sp.Expr, ponto: sp.Expr
 ) -> RacionalizacaoInfinita | None:
-    """∞ − ∞ com raiz quadrada e sem fração nenhuma (por isso denominador_comum
-    não se aplica, como em sqrt(x²+x) − x): multiplicamos e dividimos pelo
-    conjugado termo1 − termo2. Como (termo1+termo2)(termo1−termo2) =
-    termo1² − termo2², a diferença de quadrados costuma cancelar a raiz que
-    causava a disputa entre os dois infinitos; a nova expressão (um
-    quociente) é algebricamente igual à original, mas numa forma (∞/∞, ou já
-    sem indeterminação) que o resolvedor sabe tratar recursivamente. Só para
-    x -> +oo ou -oo (em ponto finito fica fora de escopo) e só para soma de
-    exatamente 2 termos (3 termos ou mais fica fora de escopo). Devolve None
-    se a técnica não se aplica."""
+    """∞ − ∞ com raiz e sem fração nenhuma (por isso denominador_comum não se
+    aplica, como em sqrt(x²+x) − x): multiplicamos e dividimos pelo
+    conjugado. Para raiz quadrada, (a + b)(a − b) = a² − b² desfaz a raiz;
+    para raiz cúbica, (a + b)(a² − ab + b²) = a³ + b³ faz o mesmo. A nova
+    expressão (um quociente) é algebricamente igual à original, mas numa
+    forma (∞/∞, ou já sem indeterminação) que o resolvedor sabe tratar
+    recursivamente. Aceita: soma de 2 termos (as duas raízes quadradas, ou
+    uma raiz e um polinômio); soma de 3 ou mais termos com uma única raiz
+    (os demais termos viram o "segundo termo"); e produto em que um dos
+    fatores é uma dessas somas (0·∞: racionaliza só esse fator). Só para
+    x -> +oo ou -oo. Devolve None se a técnica não se aplica."""
     if ponto not in (sp.oo, -sp.oo) or sp.count_ops(expressao) > 100:
         return None
-    if not expressao.is_Add or len(expressao.args) != 2:
+    if expressao.is_Mul:
+        fatores = [f for f in expressao.args if f.is_Add and _tem_raiz(f)]
+        if len(fatores) != 1:
+            return None
+        r = _racionalizar_soma(fatores[0])
+        if r is None:
+            return None
+        externo = sp.Mul(*[f for f in expressao.args if f is not fatores[0]])
+        r.fator_original, r.externo = fatores[0], externo
+        r.nova = externo * r.nova
+    else:
+        r = _racionalizar_soma(expressao)
+        if r is None:
+            return None
+    if r.nova == expressao:
         return None
-    termo1, termo2 = expressao.args
-    if not (_tem_raiz(termo1) or _tem_raiz(termo2)):
+    return r
+
+
+# ------------------------- raízes no infinito: dividir pela maior potência ----
+
+class _SemGrau(Exception):
+    pass
+
+
+def _grau(e: sp.Expr) -> sp.Rational:
+    """Grau assintótico de e para x -> +oo (e ~ c · x^grau), com expoentes
+    racionais; levanta _SemGrau se não der para afirmar (por exemplo, se
+    dois termos de mesmo grau podem se cancelar)."""
+    if e.is_number:
+        return sp.Rational(0)
+    if e == x:
+        return sp.Rational(1)
+    if e.is_Add:
+        graus = [_grau(t) for t in e.args]
+        maior = max(graus)
+        lideres = [t for t, g in zip(e.args, graus) if g == maior]
+        if len(lideres) > 1:
+            try:
+                sinais = {sp.sign(sp.N(t.subs(x, 10**6))) for t in lideres}
+            except TypeError:
+                raise _SemGrau
+            if len(sinais) != 1 or not sinais <= {1, -1}:
+                raise _SemGrau
+        return maior
+    if e.is_Mul:
+        return sum((_grau(f) for f in e.args), sp.Rational(0))
+    if e.is_Pow and e.exp.is_Rational:
+        return e.exp * _grau(e.base)
+    raise _SemGrau
+
+
+def _dividir_por_potencia(e: sp.Expr, k: sp.Rational) -> sp.Expr:
+    """e / x^k (x > 0), com x^(grau) puxado para dentro de cada raiz:
+    sqrt(x²+3x+4)/x = sqrt(1 + 3/x + 4/x²)."""
+    if e.is_Add:
+        return sp.Add(*[_dividir_por_potencia(t, k) for t in e.args])
+    coeficiente, resto = e.as_coeff_Mul()
+    expoente_x = sp.Rational(0)
+    fatores = []
+    for f in sp.Mul.make_args(resto):
+        base, exp = f.as_base_exp()
+        if base == x:
+            expoente_x += exp
+        elif not base.has(x):
+            fatores.append(f)
+        else:
+            if not exp.is_Rational:
+                raise _SemGrau
+            d = _grau(base)
+            expoente_x += d * exp
+            fatores.append(_dividir_por_potencia(base, d) ** exp)
+    return coeficiente * sp.Mul(*fatores) * x ** (expoente_x - k)
+
+
+@dataclass
+class DivisaoRadical:
+    numerador: sp.Expr
+    denominador: sp.Expr
+    potencia: sp.Expr   # x^k, com k racional
+    nova: sp.Expr       # (numerador / x^k) / (denominador / x^k), sem x^k fora das raízes
+
+
+def dividir_pela_maior_potencia_com_raiz(
+    expressao: sp.Expr, ponto: sp.Expr
+) -> DivisaoRadical | None:
+    """∞/∞ com raiz em x -> +oo: divide numerador e denominador por x^k, onde
+    k é o grau (assintótico, possivelmente fracionário) do denominador. Cada
+    termo vira "constante + termos que tendem a 0", e o quociente fica sem
+    indeterminação. Para -oo, o resolvedor troca antes x por -x."""
+    if ponto != sp.oo or not _tem_raiz(expressao) or sp.count_ops(expressao) > 100:
         return None
-    conjugado = termo1 - termo2
-    if conjugado == 0:
+    numerador, denominador = sp.fraction(expressao)
+    if denominador == 1 or not denominador.has(x):
         return None
-    diferenca_quadrados = sp.expand(termo1**2 - termo2**2)
-    if _tem_raiz(diferenca_quadrados):
+    try:
+        k = _grau(denominador)
+        nova = _dividir_por_potencia(numerador, k) / _dividir_por_potencia(denominador, k)
+    except (_SemGrau, TypeError):
         return None
-    nova = diferenca_quadrados / conjugado
     if nova == expressao:
         return None
-    return RacionalizacaoInfinita(termo1, termo2, conjugado, diferenca_quadrados, nova)
+    return DivisaoRadical(numerador, denominador, x**k, nova)
+
+
+def mudar_sinal_de_x(expressao: sp.Expr, ponto: sp.Expr) -> sp.Expr | None:
+    """x -> -oo com raiz: f(x) = g(-x), e -x -> +oo. Devolve g(x) = f(-x)."""
+    if ponto != -sp.oo or not _tem_raiz(expressao):
+        return None
+    return expressao.subs(x, -x)
+
+
+# --------------------- várias raízes: somar e subtrair o termo dominante ------
+
+@dataclass
+class SeparacaoRaizes:
+    pecas: list    # (termo original, parte linear c·a·x, parcela termo - parte linear)
+    resto: sp.Expr  # polinômio que sobra: demais termos + somas das partes lineares
+
+
+def separar_raizes(expressao: sp.Expr, ponto: sp.Expr) -> SeparacaoRaizes | None:
+    """∞ − ∞ com duas ou mais raízes (c · P^(1/n), com P de grau n e
+    coeficiente líder a^n): cada raiz se comporta como c·a·x. Somando e
+    subtraindo essa parte linear, a expressão vira uma soma de parcelas
+    (raiz − c·a·x), cada uma um ∞ − ∞ simples, mais um polinômio. Só para
+    x -> +oo."""
+    if ponto != sp.oo or not expressao.is_Add or sp.count_ops(expressao) > 100:
+        return None
+    pecas, resto = [], sp.Integer(0)
+    for termo in expressao.args:
+        if not _tem_raiz(termo):
+            if not termo.is_polynomial(x):
+                return None
+            resto += termo
+            continue
+        indice = _indice_da_raiz(termo)
+        if indice is None:
+            return None
+        coeficiente, raiz = termo.as_coeff_Mul()
+        base = sp.Poly(raiz.base, x)
+        if base.degree() != indice or not base.LC().is_positive:
+            return None
+        a = base.LC() ** sp.Rational(1, indice)
+        if not a.is_Rational:
+            return None
+        linear = coeficiente * a * x
+        pecas.append((termo, linear, termo - linear))
+        resto += linear
+    if len(pecas) < 2:
+        return None
+    return SeparacaoRaizes(pecas, sp.expand(resto))
 
 
 @dataclass

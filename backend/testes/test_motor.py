@@ -2214,3 +2214,46 @@ def test_produto_de_fatores_oscilantes_usa_confronto_nao_sem_indeterminacao(
     assert "Numerador limitado, denominador infinito" in titulos
     assert "Teorema do confronto" in titulos
     assert "Sem indeterminação" not in titulos
+
+
+# ============ ∞/∞ e ∞−∞ com raízes no infinito (lista do Tosini, seções 7 e 8) ============
+
+@pytest.mark.parametrize(
+    "funcao, ponto, esperado, titulo_da_tecnica",
+    [
+        ("raiz(x^2+3x+4)/(x+1)", "infinito", 1, "Divisão pela maior potência (com raiz)"),
+        ("(x+1)/raiz(x^2-3x+2)", "infinito", 1, "Divisão pela maior potência (com raiz)"),
+        ("(x+1)/raiz(x^2-3x+2)", "-infinito", -1, "Mudança de variável (x → −x)"),
+        ("(raiz(x)+raiz(x+raiz(x)))/raiz(x+1)", "infinito", 2,
+         "Divisão pela maior potência (com raiz)"),
+        ("x/(8x^3+2)^(1/3)", "infinito", sp.Rational(1, 2),
+         "Divisão pela maior potência (com raiz)"),
+        ("raiz(x^2+2x+3)-(x+1)", "infinito", 0, "Conjugado (∞ − ∞)"),
+        ("x(raiz(x^2+1)-x)", "infinito", sp.Rational(1, 2), "Conjugado (∞ − ∞)"),
+        ("x(raiz(x^2+1)-raiz(x^2-2))", "infinito", sp.Rational(3, 2), "Conjugado (∞ − ∞)"),
+        ("(x^3+x^2+1)^(1/3)-x", "infinito", sp.Rational(1, 3), "Conjugado (∞ − ∞)"),
+        ("x-(27x^3-2x-1)^(1/3)", "infinito", -sp.oo, "Conjugado (∞ − ∞)"),
+        ("raiz(4x^2+x+2)-(8x^3+x+1)^(1/3)", "infinito", sp.Rational(1, 4),
+         "Separação das raízes em parcelas"),
+        ("raiz(16x^2+7x+1)-raiz(x^2+5x+2)-raiz(9x^2+4x+3)", "infinito", sp.Rational(-55, 24),
+         "Separação das raízes em parcelas"),
+        ("raiz(x^2+x)+raiz(x^2+2x)+raiz(x^2+3x)-raiz(9x^2+4x)", "infinito",
+         sp.Rational(7, 3), "Separação das raízes em parcelas"),
+    ],
+)
+def test_raizes_no_infinito(funcao, ponto, esperado, titulo_da_tecnica):
+    r = _resolver(funcao, ponto)
+    assert r.resolvido and r.existe and r.valor == esperado
+    assert sp.limit(ler_funcao(funcao), x, ler_ponto(ponto)) == esperado
+    titulos = [p.titulo for p in r.passos]
+    assert titulo_da_tecnica in titulos
+    assert r.passos[-1].titulo == "Resultado"
+    assert all(p.titulo and p.explicacao and p.latex for p in r.passos)
+
+
+def test_raizes_no_infinito_cancelamento_nao_e_dividido_por_potencia_errada():
+    # sqrt(x²+1) − x tem grau 0 (os termos de grau 1 se cancelam): a técnica de
+    # dividir pela maior potência não pode afirmar o grau do denominador.
+    from app.motor.tecnicas import dividir_pela_maior_potencia_com_raiz
+    assert dividir_pela_maior_potencia_com_raiz(
+        1 / (sp.sqrt(x**2 + 1) - x), sp.oo) is None
