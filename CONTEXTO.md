@@ -651,5 +651,15 @@ servido pelo `http.server` já no ar em `127.0.0.1:5500` —
 (sem `display:none`/`opacity:0`/sobreposição) e screenshot confere o
 resultado batendo com o esperado.
 
-Falta: decidir sobre o PR #22 do redesenho (perguntar antes de mesclar,
-como sempre).
+O PR #22 do redesenho já foi mesclado.
+
+**4. Mais teclas na calculadora** (branch `feature/teclado-mais-teclas`,
+a partir da `main`, a pedido da dona do projeto). Nova grade de funções
+acima do teclado numérico: sen, cos, tan, ln, arcsen, arccos, arctan, |x|,
+∛ (`(…)^(1/3)`), ⁴√ (`(…)^(1/4)`), xʸ (`^`) e eˣ (`exp(…)`). Reaproveitam
+o mecanismo de `data-prefixo`/`data-sufixo` do `js/teclado.js` (envolvem a
+seleção; sem seleção o cursor fica dentro dos parênteses), sem mudar o
+JS. Raízes de outros índices: `(…)^(1/n)` com a tecla xʸ. Cuidado: raiz
+de índice ímpar de base negativa cai na limitação documentada na seção 5
+(o motor trata como fora do domínio real). Testado no Chromium (cliques,
+com e sem seleção) e as formas geradas foram lidas por `ler_funcao`.

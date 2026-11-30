@@ -371,6 +371,23 @@ button:disabled {
   font-weight: 500;
 }
 
+/* Funções (sen, cos, raízes...): mesma grade de 4 colunas, teclas um pouco
+   menores e com o tom dos operadores, para não competir com os dígitos. */
+.calculadora-funcoes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+}
+
+.calculadora-funcoes .tecla-funcao {
+  background: var(--cor-tecla-operador-fundo);
+  border-color: var(--cor-tecla-operador-borda);
+  color: var(--cor-tecla-operador-texto);
+  font-size: 0.95rem;
+  min-height: 2.6rem;
+  padding: 0.3rem 0.2rem;
+}
+
 /* Grade principal: 4 colunas fixas, teclas com leve relevo (sombra
    "elevando" do corpo da calculadora) e cantos bem arredondados, para
    parecer uma tecla física, não um botão de formulário comum. */
@@ -766,7 +783,8 @@ button:disabled {
     padding: 0.7rem 0.85rem;
   }
 
-  .calculadora-grade {
+  .calculadora-grade,
+  .calculadora-funcoes {
     gap: 0.4rem;
   }
 
