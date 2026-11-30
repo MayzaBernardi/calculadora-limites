@@ -446,13 +446,48 @@ def passo_produto_como_quociente(expressao: sp.Expr, ponto: sp.Expr, d) -> Passo
 
 def passo_racionalizacao_infinita(expressao: sp.Expr, ponto: sp.Expr, d) -> Passo:
     """d: RacionalizacaoInfinita (ver tecnicas.py). Cobre ∞ − ∞ com raiz e sem
-    fração nenhuma (quando denominador_comum não se aplica)."""
-    identidade = (
-        rf"\left({tex_ordenado(expressao)}\right)\left({tex(d.conjugado)}\right) = "
-        rf"{_com_parenteses(d.termo1)}^{{2}} - {_com_parenteses(d.termo2)}^{{2}}"
-        rf" = {_com_parenteses(d.termo1**2)} - {_com_parenteses(d.termo2**2)}"
-        rf" = {tex(d.diferenca_quadrados)}"
-    )
+    fração nenhuma (quando denominador_comum não se aplica), com raiz quadrada
+    ou cúbica, e o fator ∞ − ∞ de um produto 0 · ∞."""
+    soma = d.fator_original if d.fator_original is not None else expressao
+    if d.indice == 3:
+        identidade = (
+            rf"\left({tex(d.termo1)} + {_com_parenteses(d.termo2)}\right)"
+            rf"\left({tex(d.conjugado)}\right) = "
+            rf"{_com_parenteses(d.termo1)}^{{3}} + {_com_parenteses(d.termo2)}^{{3}}"
+            rf" = {tex(d.diferenca_quadrados)}"
+        )
+        explicacao_tecnica = (
+            f"Multiplicamos e dividimos por {_texto_expr(d.conjugado)}. Pelo produto "
+            "notável (a + b)(a² − ab + b²) = a³ + b³, elevar cada termo ao cubo "
+            "desfaz a raiz cúbica; o que sobra, "
+            f"{_texto_expr(d.diferenca_quadrados)}, já não tem raiz nenhuma."
+        )
+    else:
+        identidade = (
+            rf"\left({tex_ordenado(soma)}\right)\left({tex(d.conjugado)}\right) = "
+            rf"{_com_parenteses(d.termo1)}^{{2}} - {_com_parenteses(d.termo2)}^{{2}}"
+            rf" = {_com_parenteses(d.termo1**2)} - {_com_parenteses(d.termo2**2)}"
+            rf" = {tex(d.diferenca_quadrados)}"
+        )
+        explicacao_tecnica = (
+            f"Multiplicamos e dividimos por {_texto_expr(d.conjugado)}, o conjugado de "
+            f"{_texto_expr(soma)}: a mesma soma, com o sinal entre os dois termos "
+            "trocado. Pelo produto notável (a + b)(a − b) = a² − b², elevar cada "
+            "termo ao quadrado desfaz a raiz quadrada; o que sobra, "
+            f"{_texto_expr(d.diferenca_quadrados)}, já não tem raiz nenhuma."
+        )
+    if d.fator_original is not None:
+        abertura = (
+            "A forma é 0 · ∞, e um dos fatores, "
+            f"{_texto_expr(soma)}, é um ∞ − ∞ com raiz. Vamos racionalizar só esse fator "
+            f"e manter {_texto_expr(d.externo)} como está. "
+        )
+    else:
+        abertura = (
+            "A forma é ∞ − ∞, e aqui aparece uma raiz, sem nenhuma fração para "
+            "reunir em um só denominador (por isso a técnica do denominador "
+            "comum não ajuda neste caso). "
+        )
     latex = (
         rf"\begin{{gathered}} {limite_tex(expressao, ponto)}"
         rf" \\ {identidade}"
@@ -461,19 +496,83 @@ def passo_racionalizacao_infinita(expressao: sp.Expr, ponto: sp.Expr, d) -> Pass
     return Passo(
         titulo="Conjugado (∞ − ∞)",
         explicacao=(
-            "A forma é ∞ − ∞, e aqui aparece uma raiz, sem nenhuma fração para "
-            "reunir em um só denominador (por isso a técnica do denominador "
-            f"comum não ajuda neste caso). Multiplicamos e dividimos por "
-            f"{_texto_expr(d.conjugado)}, o conjugado de {_texto_expr(expressao)}: "
-            "a mesma soma, com o sinal entre os dois termos trocado. Isso não "
-            "muda o valor da expressão, pois é o mesmo que multiplicar por 1. "
-            "Pelo produto notável (a + b)(a − b) = a² − b², elevar cada termo "
-            "ao quadrado desfaz a raiz quadrada; o que sobra, "
-            f"{_texto_expr(d.diferenca_quadrados)}, já não tem raiz nenhuma. "
-            "Assim, a disputa entre os dois infinitos vira uma forma nova, "
-            "dividida pelo próprio conjugado."
+            abertura + explicacao_tecnica + " Isso não muda o valor da expressão, "
+            "pois é o mesmo que multiplicar por 1. Assim, a disputa entre os "
+            "infinitos vira uma forma nova, dividida pelo conjugado."
         ),
         latex=latex,
+    )
+
+
+def passo_divisao_potencia_radical(expressao: sp.Expr, ponto: sp.Expr, d) -> Passo:
+    """d: DivisaoRadical (ver tecnicas.py)."""
+    return Passo(
+        titulo="Divisão pela maior potência (com raiz)",
+        explicacao=(
+            "A forma é ∞/∞, e há raiz no limite. Dividimos numerador e denominador "
+            f"por {_texto_expr(d.potencia)}, a potência de x que comanda o denominador "
+            "(uma raiz de grau n conta como a potência fracionária correspondente: "
+            "por exemplo, √(x² + 3x) cresce como x). Para x positivo, dividir uma raiz "
+            "por x^k é o mesmo que colocar x^k dentro dela, elevado ao índice: "
+            "√(x² + 3x)/x = √(1 + 3/x). Assim cada termo vira uma constante mais "
+            "parcelas que tendem a 0 quando x cresce, e a indeterminação some."
+        ),
+        latex=(
+            f"{limite_tex(expressao, ponto)} = "
+            rf"\lim_{{x \to {tex(ponto)}}} \frac{{{_com_parenteses(d.numerador)} \;/\; "
+            rf"{tex(d.potencia)}}}{{{_com_parenteses(d.denominador)} \;/\; {tex(d.potencia)}}}"
+            rf" = {limite_tex(d.nova, ponto)}"
+        ),
+    )
+
+
+def passo_mudanca_de_sinal(expressao: sp.Expr, ponto: sp.Expr, nova: sp.Expr) -> Passo:
+    return Passo(
+        titulo="Mudança de variável (x → −x)",
+        explicacao=(
+            "Com x tendendo a −∞ e raízes na expressão, o cálculo fica mais direto "
+            "trocando x por −x: se x → −∞, então −x → +∞. Escrevemos o limite com a "
+            "variável nova (ainda chamada x) tendendo a +∞; o valor é o mesmo."
+        ),
+        latex=f"{limite_tex(expressao, ponto)} = {limite_tex(nova, sp.oo)}",
+    )
+
+
+def passo_separar_raizes(expressao: sp.Expr, ponto: sp.Expr, d) -> Passo:
+    """d: SeparacaoRaizes (ver tecnicas.py)."""
+    parcelas = " + ".join(rf"\left({tex(p)}\right)" for _, _, p in d.pecas)
+    latex = f"{limite_tex(expressao, ponto)} = \\lim_{{x \\to {tex(ponto)}}} \\left[{parcelas}"
+    if d.resto != 0:
+        latex += f" + {_com_parenteses(d.resto)}"
+    latex += r"\right]"
+    partes = "; ".join(
+        f"{_texto_expr(t)} se comporta como {_texto_expr(lin)}" for t, lin, _ in d.pecas)
+    return Passo(
+        titulo="Separação das raízes em parcelas",
+        explicacao=(
+            "Há várias raízes, e cada uma cresce como uma reta: " + partes + ". "
+            "Somando e subtraindo essa parte linear de cada raiz (o valor total não "
+            "muda), a expressão vira uma soma de parcelas do tipo (raiz − reta), cada "
+            "uma um ∞ − ∞ simples que sabemos resolver, mais o que sobrar das partes "
+            + ("lineares e dos demais termos"
+               + (f", que é {_texto_expr(d.resto)}" if d.resto != 0 else ", que se cancelam (sobra 0)"))
+            + ". O limite da soma é a soma dos limites, desde que cada um exista."
+        ),
+        latex=latex,
+    )
+
+
+def passo_soma_das_parcelas(expressao: sp.Expr, ponto: sp.Expr, valores, resto_valor, total) -> Passo:
+    soma = tex(valores[0])
+    for v in list(valores[1:]) + ([resto_valor] if resto_valor != 0 else []):
+        soma += f" - {tex(-v)}" if v.could_extract_minus_sign() else f" + {tex(v)}"
+    return Passo(
+        titulo="Soma dos limites das parcelas",
+        explicacao=(
+            "Somamos os limites de cada parcela (e o do polinômio que sobrou, se "
+            "houver) para obter o limite da expressão original."
+        ),
+        latex=f"{limite_tex(expressao, ponto)} = {soma} = {tex(total)}",
     )
 
 

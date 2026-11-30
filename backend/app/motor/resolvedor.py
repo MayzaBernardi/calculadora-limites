@@ -11,9 +11,10 @@ from app.motor.passos import Passo
 from app.motor.seguro import limite_seguro
 from app.motor.tecnicas import (
     aplicar_limites_fundamentais, aplicar_lhopital, denominador_comum,
-    divisao_maior_potencia, fatorar_e_cancelar, intervalo_limitado,
-    limitada_sobre_infinito, potencia_para_exponencial, produto_como_quociente,
-    racionalizar, racionalizar_oo_menos_oo, termo_dominante,
+    dividir_pela_maior_potencia_com_raiz, divisao_maior_potencia, fatorar_e_cancelar,
+    intervalo_limitado, limitada_sobre_infinito, mudar_sinal_de_x,
+    potencia_para_exponencial, produto_como_quociente, racionalizar,
+    racionalizar_oo_menos_oo, separar_raizes, termo_dominante,
 )
 
 PROFUNDIDADE_MAXIMA = 5
@@ -163,6 +164,7 @@ def _continuar(
     original: sp.Expr, ponto: sp.Expr, nova: sp.Expr, base: list[Passo],
     passos_tecnica: list[Passo], profundidade: int,
     multiplicador: sp.Expr = sp.Integer(1), exponencial: bool = False,
+    ponto_sub: sp.Expr | None = None,
 ) -> Resultado:
     """Resolve a expressão transformada por uma técnica e confere com o SymPy.
     Se a técnica não conclui, ou o valor diverge do sp.limit, descarta os
@@ -171,7 +173,7 @@ def _continuar(
     e elevado a (multiplicador vezes o valor da subexpressão) — o
     multiplicador aqui é a constante numérica tirada do expoente (ex.: o 2
     de 2x), não o fator de um limite fundamental."""
-    sub = resolver(nova, ponto, profundidade + 1)
+    sub = resolver(nova, ponto if ponto_sub is None else ponto_sub, profundidade + 1)
     if not (sub.resolvido and sub.existe):
         return Resultado(
             resolvido=False, passos=base + [passos.passo_tecnica_sem_conclusao("sem_conclusao")]
@@ -204,6 +206,38 @@ def _continuar(
     return Resultado(
         resolvido=True, existe=True, valor=valor, passos=lista, validado=validado
     )
+
+
+def _resolver_por_parcelas(
+    expressao: sp.Expr, ponto: sp.Expr, separacao, base: list[Passo], profundidade: int,
+) -> Resultado:
+    """Resolve cada parcela (raiz − parte linear) e o polinômio que sobra, e
+    soma. Só vale se todos os limites forem finitos (senão a soma poderia ser
+    ∞ − ∞ outra vez) e se o total confere com o SymPy."""
+    lista = base + [passos.passo_separar_raizes(expressao, ponto, separacao)]
+    falha = Resultado(
+        resolvido=False, passos=base + [passos.passo_tecnica_sem_conclusao("sem_conclusao")])
+    valores = []
+    for _, _, parcela in separacao.pecas:
+        sub = resolver(parcela, ponto, profundidade + 1)
+        if not (sub.resolvido and sub.existe and sub.valor.is_finite):
+            return falha
+        valores.append(sub.valor)
+        lista += sub.passos
+    resto_valor = limite_da_parte(separacao.resto, ponto) if separacao.resto != 0 else sp.Integer(0)
+    if resto_valor is None or not resto_valor.is_finite:
+        return falha
+    total = sp.simplify(sum(valores, sp.Integer(0)) + resto_valor)
+    validado = conferir_com_sympy(expressao, ponto, total)
+    if validado is not True:
+        return Resultado(
+            resolvido=False, validado=validado,
+            passos=base + [passos.passo_tecnica_sem_conclusao(
+                "divergiu" if validado is False else "nao_confirmado")],
+        )
+    lista.append(passos.passo_soma_das_parcelas(expressao, ponto, valores, resto_valor, total))
+    lista.append(passos.passo_resultado(expressao, ponto, total))
+    return Resultado(resolvido=True, existe=True, valor=total, passos=lista, validado=True)
 
 
 def _por_laterais(expressao: sp.Expr, ponto: sp.Expr, base: list[Passo]) -> Resultado | None:
@@ -399,6 +433,21 @@ def _resolver(expressao: sp.Expr, ponto: sp.Expr, profundidade: int) -> Resultad
                     multiplicador=fundamentais.fator)
                 return _ou_laterais(falha, expressao, ponto, lista)
 
+        if forma == "oo/oo":
+            nova_sinal = mudar_sinal_de_x(expressao, ponto)
+            if nova_sinal is not None:
+                tecnica = [passos.passo_mudanca_de_sinal(expressao, ponto, nova_sinal)]
+                falha = _continuar(
+                    expressao, ponto, nova_sinal, lista, tecnica, profundidade,
+                    ponto_sub=sp.oo)
+                return _ou_laterais(falha, expressao, ponto, lista)
+            radical = dividir_pela_maior_potencia_com_raiz(expressao, ponto)
+            if radical is not None:
+                tecnica = [passos.passo_divisao_potencia_radical(expressao, ponto, radical)]
+                falha = _continuar(
+                    expressao, ponto, radical.nova, lista, tecnica, profundidade)
+                return _ou_laterais(falha, expressao, ponto, lista)
+
         # L'Hôpital: último recurso para 0/0 (as técnicas acima são mais
         # diretas quando se aplicam); para ∞/∞, que elas não cobrem, é a
         # primeira tentativa.
@@ -423,7 +472,21 @@ def _resolver(expressao: sp.Expr, ponto: sp.Expr, profundidade: int) -> Resultad
                 expressao, ponto, racionalizacao_oo.nova, lista, tecnica, profundidade)
             return _ou_laterais(falha, expressao, ponto, lista)
 
+    if forma == "oo-oo" and profundidade < PROFUNDIDADE_MAXIMA:
+        separacao = separar_raizes(expressao, ponto)
+        if separacao is not None:
+            return _ou_laterais(
+                _resolver_por_parcelas(expressao, ponto, separacao, lista, profundidade),
+                expressao, ponto, lista)
+
     if forma == "0*oo" and profundidade < PROFUNDIDADE_MAXIMA:
+        racionalizacao_fator = racionalizar_oo_menos_oo(expressao, ponto)
+        if racionalizacao_fator is not None:
+            tecnica = [
+                passos.passo_racionalizacao_infinita(expressao, ponto, racionalizacao_fator)]
+            falha = _continuar(
+                expressao, ponto, racionalizacao_fator.nova, lista, tecnica, profundidade)
+            return _ou_laterais(falha, expressao, ponto, lista)
         pq = produto_como_quociente(expressao, ponto)
         if pq is not None:
             tecnica = [passos.passo_produto_como_quociente(expressao, ponto, pq)]
