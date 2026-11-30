@@ -1,4 +1,4 @@
-// Entrada por imagem (Etapa 10): escolher um arquivo ou colar com Ctrl+V uma
+// Entrada por imagem (Etapa 10): escolher um arquivo (ou arrastá-lo) com uma
 // foto de uma conta de limite feita no papel, pré-visualizar e calcular via
 // POST /limite/imagem. Reaproveita `calcularLimitePorImagem` (js/api.js) e
 // `exibirResposta`/`limparErro`/`mostrarErro`/`limparResultado` (js/passos.js)
@@ -116,28 +116,6 @@ botaoCalcularImagem.addEventListener("click", async () => {
     mostrarErro(erro.message);
   } finally {
     definirCarregandoImagem(false);
-  }
-});
-
-// Colar com Ctrl+V: o jeito explicitamente pedido para enviar a imagem. O
-// listener fica no document porque o evento de colar é disparado no
-// elemento focado no momento (um campo de texto, ou o body); anexar aqui
-// cobre a página inteira, sem depender de onde está o foco.
-document.addEventListener("paste", (evento) => {
-  const itens = evento.clipboardData && evento.clipboardData.items;
-  if (!itens) {
-    return;
-  }
-
-  for (const item of itens) {
-    if (item.kind === "file" && item.type.startsWith("image/")) {
-      const arquivo = item.getAsFile();
-      if (arquivo) {
-        evento.preventDefault();
-        definirImagemSelecionada(arquivo);
-      }
-      break;
-    }
   }
 });
 
